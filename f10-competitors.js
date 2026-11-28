@@ -737,6 +737,7 @@
     document.querySelectorAll('.tt-nav-link').forEach((l) => l.classList.remove('active'));
     const mc = document.getElementById('controls-bar'); if (mc) mc.style.display = 'none';
     const tc = document.getElementById('tt-controls-bar'); if (tc) tc.style.display = 'none';
+    const rc = document.getElementById('rd-controls-bar'); if (rc) rc.style.display = 'none';
     // Activate Competitors.
     document.querySelectorAll('.comp-themes-nav-link').forEach((l) => l.classList.remove('active'));
     document.querySelectorAll('.comp-age-nav-link').forEach((l) => l.classList.remove('active'));
@@ -958,6 +959,7 @@
     document.querySelectorAll('.comp-age-nav-link').forEach((l) => l.classList.remove('active'));
     const mc = document.getElementById('controls-bar'); if (mc) mc.style.display = 'none';
     const tc = document.getElementById('tt-controls-bar'); if (tc) tc.style.display = 'none';
+    const rc = document.getElementById('rd-controls-bar'); if (rc) rc.style.display = 'none';
     document.querySelectorAll('.comp-maturity-nav-link').forEach((l) => l.classList.remove('active'));
     document.querySelectorAll('.comp-themes-nav-link').forEach((l) => l.classList.add('active'));
     const panel = document.getElementById('panel-competitor-themes'); if (panel) panel.classList.add('active');
@@ -1296,6 +1298,7 @@
     document.querySelectorAll('.comp-themes-nav-link').forEach((l) => l.classList.remove('active'));
     const mc = document.getElementById('controls-bar'); if (mc) mc.style.display = 'none';
     const tc = document.getElementById('tt-controls-bar'); if (tc) tc.style.display = 'none';
+    const rc = document.getElementById('rd-controls-bar'); if (rc) rc.style.display = 'none';
     document.querySelectorAll('.comp-maturity-nav-link').forEach((l) => l.classList.remove('active'));
     document.querySelectorAll('.comp-age-nav-link').forEach((l) => l.classList.add('active'));
     const panel = document.getElementById('panel-competitor-age'); if (panel) panel.classList.add('active');
@@ -1610,6 +1613,7 @@
     document.querySelectorAll('.comp-age-nav-link').forEach((l) => l.classList.remove('active'));
     const mc = document.getElementById('controls-bar'); if (mc) mc.style.display = 'none';
     const tc = document.getElementById('tt-controls-bar'); if (tc) tc.style.display = 'none';
+    const rc = document.getElementById('rd-controls-bar'); if (rc) rc.style.display = 'none';
     document.querySelectorAll('.comp-maturity-nav-link').forEach((l) => l.classList.add('active'));
     const panel = document.getElementById('panel-competitor-maturity'); if (panel) panel.classList.add('active');
     const title = document.getElementById('page-title'); if (title) title.textContent = 'Competitor Meta Maturity Score';
@@ -2166,6 +2170,7 @@
     document.querySelectorAll('.comp-maturity-nav-link').forEach((l) => l.classList.remove('active'));
     const mc = document.getElementById('controls-bar'); if (mc) mc.style.display = 'none';
     const tc = document.getElementById('tt-controls-bar'); if (tc) tc.style.display = 'none';
+    const rc = document.getElementById('rd-controls-bar'); if (rc) rc.style.display = 'none';
     document.querySelectorAll('.comp-intel-nav-link').forEach((l) => l.classList.add('active'));
     const panel = document.getElementById('panel-competitor-intel'); if (panel) panel.classList.add('active');
     const title = document.getElementById('page-title'); if (title) title.textContent = 'Competitor Intelligence';

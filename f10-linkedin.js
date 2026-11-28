@@ -1082,6 +1082,7 @@ ${list.join(',\n')}
     document.querySelectorAll('#sidebar nav a').forEach((l) => l.classList.remove('active'));
     const mc = document.getElementById('controls-bar'); if (mc) mc.style.display = 'none';
     const tc = document.getElementById('tt-controls-bar'); if (tc) tc.style.display = 'none';
+    const rc = document.getElementById('rd-controls-bar'); if (rc) rc.style.display = 'none';
     /* Activate LinkedIn. */
     document.querySelectorAll('.li-tab-panel').forEach((p) => p.classList.remove('active'));
     document.querySelectorAll('.li-nav-link').forEach((l) => l.classList.toggle('active', l.dataset.liTab === tab));

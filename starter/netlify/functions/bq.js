@@ -271,7 +271,8 @@ async function resolveMedia(body, credentials, cors) {
     // {client}_marts.creative_media scopes the lookup to that client's ads; requests
     // without a client (dashboard frontends older than v1.31.0) read the
     // cross-client all_clients.creative_media.
-    const platform = body.platform === 'tiktok' ? 'tiktok' : 'meta';
+    // Allowlist (meta, tiktok, reddit); anything else is meta. Raw input is never passed on.
+    const platform = ['tiktok', 'reddit'].includes(body.platform) ? body.platform : 'meta';
     const client = winningClientKey(body.client);
     const mediaTable = client
       ? `mcc-poc-477801.${client}_marts.creative_media`

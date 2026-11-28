@@ -438,6 +438,210 @@ function ttPanelsMarkup(ttTh){
 `;
 }
 
+/* Reddit Ad Production benchmark copy, same polarity rules as the Meta
+ * prodBenchmarkHTML() but built from the Reddit thresholds (rdTh) rather than the
+ * global HR_SPEND/... CPA is the default; ROAS mode flips to the "floor to clear /
+ * ceiling to fall under" wording. */
+function rdProdBenchmarkHTML(rdTh){
+  if (targetMetric() === 'roas'){
+    return `<span class="bm-item"><strong>Home Run:</strong> Spend &ge; ${fmt$(rdTh.HR_SPEND)} &amp; ROAS &ge; ${fmtRatio(rdTh.HR_ROAS)}</span>` +
+      `<span class="bm-item"><strong>On Base:</strong> Spend &ge; ${fmt$(rdTh.OB_SPEND)} &amp; ROAS &ge; ${fmtRatio(rdTh.OB_ROAS)}</span>` +
+      `<span class="bm-item"><strong>Strike Out:</strong> Spend &ge; ${fmt$(rdTh.SO_SPEND)} &amp; ROAS &lt; ${fmtRatio(rdTh.SO_ROAS)}</span>`;
+  }
+  return `<span class="bm-item"><strong>Home Run:</strong> Spend &ge; ${fmt$(rdTh.HR_SPEND)} &amp; CPA &lt; ${fmt$(rdTh.HR_CPA)}</span><span class="bm-item"><strong>On Base:</strong> Spend &ge; ${fmt$(rdTh.OB_SPEND)} &amp; CPA &lt; ${fmt$(rdTh.OB_CPA)}</span><span class="bm-item"><strong>Strike Out:</strong> Spend &ge; ${fmt$(rdTh.SO_SPEND)} &amp; CPA &gt; ${fmt$(rdTh.SO_CPA)}</span>`;
+}
+
+/* Reddit section markup (controls bar + four panels), rendered only when a
+ * REDDIT config object is present. Mirrors the Meta panels with rd- ids and the
+ * Reddit metric columns (Hook 3s / Hold 5s). f10-reddit.js drives these. */
+/* Reddit efficiency dropdown: the shared list unchanged (CPA, or ROAS first in ROAS mode). */
+function rdEfficiencyMetricOptionsHTML(){
+  return efficiencyMetricOptionsHTML();
+}
+function rdControlsMarkup(){
+  return `<div class="controls-bar" id="rd-controls-bar" style="display:none;">
+      <div class="ctrl-groups">
+        <div class="ctrl"><label>Search ad</label><input type="search" id="rd-ctrl-adsearch" class="ctrl-search" placeholder="Ad or campaign name&hellip;" autocomplete="off" /></div>
+      </div>
+      <div class="weekly-controls" id="rd-weekly-controls" style="display:flex;">
+        <div class="ctrl"><label>Window length</label>
+          <select id="rd-ctrl-length"><option value="7" selected>7 days</option><option value="14">14 days</option><option value="28">28 days</option></select>
+        </div>
+        <div class="ctrl"><label>Current window ends</label><input type="date" id="rd-ctrl-enddate" /></div>
+        <div class="ctrl"><label>Efficiency metric</label>
+          <select id="rd-ctrl-metric">${rdEfficiencyMetricOptionsHTML()}</select>
+        </div>
+        <div class="ctrl"><label>Min spend ($)</label><input type="number" id="rd-ctrl-minspend" value="1" min="0" step="50" /></div>
+      </div>
+    </div>`;
+}
+function rdPanelsMarkup(rdTh){
+  return `
+    <!-- REDDIT: WEEKLY SUMMARY -->
+    <div class="tab-panel rd-tab-panel" id="panel-rd-summary">
+      <div class="insight-box"><strong>Reddit Weekly Summary:</strong> spend, conversions and blended efficiency this window vs the previous equal-length window, plus the account-level <strong>3s hook</strong> and <strong>5s hold</strong> rates, the early-attention signal for video.</div>
+      <div class="window-note" id="rd-summary-window-note"></div>
+      <div id="rd-summary-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+      <div id="rd-summary-body" style="display:none;">
+        ${targetMetric() === 'roas' ? '<div id="rd-summary-revenue-guard"></div>\n        ' : ''}<div class="scorecard-grid" id="rd-summary-scorecards"></div>
+        <div class="chart-card">
+          <h3>Blended Metric Decomposition - Prior &rarr; Current</h3>
+          <div class="legend-row"><span class="li"><span class="dot" style="background:var(--good)"></span> Improves the metric</span><span class="li"><span class="dot" style="background:var(--bad)"></span> Worsens the metric</span></div>
+          <div class="chart-wrapper" style="height:360px;"><canvas id="rd-decomp-chart"></canvas></div>
+          <div class="window-note" id="rd-decomp-note" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REDDIT: MOVEMENT BOARD -->
+    <div class="tab-panel rd-tab-panel" id="panel-rd-board">
+      <div class="insight-box"><strong>Reddit Movement Board:</strong> every ad that cleared the spend floor in either window, current vs previous, tagged by what it did. <strong>Hook (3s)</strong> and <strong>Hold (5s)</strong> show early attention. Sorted by current spend.</div>
+      <div class="window-note" id="rd-board-window-note"></div>
+      <div class="legend-row" id="rd-board-legend"></div>
+      <div class="table-card">
+        <h3 id="rd-board-title">Ad Movement</h3>
+        <div class="table-scroll">
+          <div id="rd-board-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+          <table id="rd-board-table" style="display:none;">
+            <thead><tr><th>Ad</th><th>State</th><th class="num">Spend</th><th class="num">&Delta; Spend</th><th class="num" id="rd-board-m-head">Metric</th><th class="num">&Delta; Metric</th><th class="num">Conv.</th><th class="num">Impr.</th><th class="num">Hook %</th><th class="num">Hold %</th><th>Preview</th></tr></thead>
+            <tbody id="rd-board-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- REDDIT: MOVEMENT MAP -->
+    <div class="tab-panel rd-tab-panel" id="panel-rd-map">
+      <div class="insight-box"><strong>Reddit Movement Map:</strong> each qualifying ad plotted by current spend (x, how much it carries) against how its efficiency changed versus the prior window (y, up = better). Bubble size = current spend. Heroes sit top-right, drags bottom-right. Same window and floor as the Movement Board - one fetch feeds both.</div>
+      <div class="window-note" id="rd-map-window-note"></div>
+      <div class="chart-card"><h3>Spend vs Efficiency Change</h3>
+        <div id="rd-map-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+        <div class="chart-wrapper" id="rd-map-wrapper" style="display:none; height:440px;"><canvas id="rd-map-chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- REDDIT: AD POWER LAW -->
+    <div class="tab-panel rd-tab-panel" id="panel-rd-powerlaw">
+      <div class="insight-box"><strong>Reddit Ad Power Law:</strong> a small number of ads drive the majority of spend. This view ranks every ad by its share of total Reddit spend in the last 90 days, with a rolling cumulative line to visualise concentration. A steep drop-off early in the chart confirms the power law effect - your top ads are pulling most of the weight.</div>
+      <div class="chart-card"><h3>Spend Concentration - % of Total &amp; Cumulative</h3>
+        <div id="rd-powerlaw-chart-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+        <div class="chart-wrapper" id="rd-powerlaw-chart-wrapper" style="display:none; min-height:320px;"><canvas id="rd-powerlaw-chart"></canvas></div>
+      </div>
+      <div class="table-card"><h3>Ad Spend Ranking - Last 90 Days</h3>
+        <div class="table-scroll">
+          <div id="rd-powerlaw-table-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+          <table id="rd-powerlaw-table" style="display:none;">
+            <thead><tr><th>#</th><th>Campaign</th><th>Ad Group</th><th>Ad</th><th>Launch Date</th><th>Last Spend</th><th>Preview</th><th>Spend</th><th>Spend %</th><th>Rolling %</th><th>${targetMetricDef().label}</th></tr></thead>
+            <tbody id="rd-powerlaw-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- REDDIT: AD PRODUCTION -->
+    <div class="tab-panel rd-tab-panel" id="panel-rd-production">
+      <div class="insight-box"><strong>Reddit Ad Production:</strong> how many ads were launched and the share that become hits (lifetime spend &ge; the Home Run threshold ${targetMetric() === 'roas' ? 'at a strong ROAS' : 'at an efficient CPA'}). Aim for a 10-15% hit rate.<br/><br/><strong>Thresholds:</strong>
+        <div class="benchmark">${rdProdBenchmarkHTML(rdTh)}</div>
+      </div>
+      ${targetMetric() === 'roas' ? '<div id="rd-production-revenue-guard"></div>\n      ' : ''}<div id="rd-production-scorecards-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+      <div id="rd-production-scorecards" style="display:none;">
+        <div class="scorecard-grid">
+          <div class="scorecard"><div class="scorecard-label">Ads Produced</div><div class="scorecard-value" id="rd-sc-ads-produced">-</div></div>
+          <div class="scorecard highlight"><div class="scorecard-label"${metricDefAttr('home run')}>Home Runs</div><div class="scorecard-value" id="rd-sc-home-runs">-</div></div>
+          <div class="scorecard highlight"><div class="scorecard-label"${metricDefAttr('home run')}>Home Run Rate</div><div class="scorecard-value" id="rd-sc-hr-rate">-</div></div>
+          <div class="scorecard"><div class="scorecard-label"${metricDefAttr('on base')}>On Base</div><div class="scorecard-value" id="rd-sc-on-base">-</div></div>
+          <div class="scorecard"><div class="scorecard-label"${metricDefAttr('on base')}>On Base Rate</div><div class="scorecard-value" id="rd-sc-ob-rate">-</div></div>
+          <div class="scorecard warn"><div class="scorecard-label"${metricDefAttr('strike out')}>Strike Outs</div><div class="scorecard-value" id="rd-sc-strike-outs">-</div></div>
+          <div class="scorecard warn"><div class="scorecard-label"${metricDefAttr('strike out')}>Strike Out Rate</div><div class="scorecard-value" id="rd-sc-so-rate">-</div></div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="chart-card" style="margin-bottom:0;"><h3>Lifetime Spend vs ${targetMetricDef().label} - All Ads</h3>
+          <div id="rd-scatter-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+          <div class="chart-wrapper" id="rd-scatter-wrapper" style="display:none; height:320px;"><canvas id="rd-scatter-chart"></canvas></div>
+        </div>
+        <div class="chart-card" style="margin-bottom:0;"><h3>Ads Launched &amp; Hit Rates by Month</h3>
+          <div id="rd-production-chart-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+          <div class="chart-wrapper" id="rd-production-chart-wrapper" style="display:none; height:320px;"><canvas id="rd-production-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="table-card"><h3>Ad-Level Classification</h3>
+        <div class="table-scroll">
+          <div id="rd-scatter-table-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+          <table id="rd-scatter-table" style="display:none;">
+            <thead><tr><th>Ad</th><th>Campaign</th><th>Ad Group</th><th>Launch Date</th><th>Lifetime Spend</th><th>Lifetime ${targetMetricDef().label}</th><th>Conversions</th><th class="num">Hook %</th><th class="num">Hold %</th><th class="num">Compl. %</th><th>Preview</th><th>Classification</th><th>Creative Score</th></tr></thead>
+            <tbody id="rd-scatter-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- REDDIT: AD DECAY -->
+    <div class="tab-panel rd-tab-panel" id="panel-rd-decay">
+      <div class="insight-box"><strong>Why it's important:</strong> This chart tracks how long it takes for ads launched in a specific month (cohorts) to churn. It helps in projecting future ad needs by understanding the churn rate of existing creatives.<br/><br/><strong>How to interpret it:</strong> Look at each month's cohort to see the decline in spend over time. This helps in forecasting the volume of new ads required to maintain or scale the total spend level.</div>
+      <div class="table-card" style="margin-bottom:20px;"><h3>Cohort Summary</h3>
+        <div class="table-scroll">
+          <div id="rd-decay-summary-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+          <table id="rd-decay-summary-table" style="display:none;">
+            <thead><tr><th>Launch Month</th><th>Ads Launched</th><th>Avg Days Running</th><th>Spend</th><th>${targetMetricDef().label}</th></tr></thead>
+            <tbody id="rd-decay-summary-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="chart-card"><h3>Ad Spend by Cohort - Absolute ($)</h3>
+        <div id="rd-decay-chart-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+        <div class="chart-wrapper" id="rd-decay-chart-wrapper" style="display:none;"><canvas id="rd-decay-chart"></canvas></div>
+      </div>
+      <div class="chart-card"><h3>Ad Spend by Cohort - % Share</h3>
+        <div id="rd-decay-pct-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+        <div class="chart-wrapper" id="rd-decay-pct-wrapper" style="display:none;"><canvas id="rd-decay-pct-chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- REDDIT: AD AGE -->
+    <div class="tab-panel rd-tab-panel" id="panel-rd-age">
+      <div class="insight-box"><strong>Why it's important:</strong> This chart shows the age distribution of creatives contributing to daily Reddit spend. It highlights how much of the performance is driven by new ads versus long-standing winners.<br/><br/><strong>How to interpret it:</strong> A high reliance on older ads (&gt;90 days) indicates a need for more frequent and effective testing. Conversely, a healthy mix shows the testing process is successfully identifying new winners.<br/><br/><strong>Healthy Mix:</strong>
+        <div class="benchmark"><span class="bm-item"><strong>0-14 Days:</strong> 10-20%</span><span class="bm-item"><strong>15-90 Days:</strong> 20-40%</span><span class="bm-item"><strong>90+ Days:</strong> 40-50%</span></div>
+      </div>
+      <div class="chart-card"><h3>Daily Spend by Creative Age (%)</h3>
+        <div id="rd-age-chart-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+        <div class="chart-wrapper" id="rd-age-chart-wrapper" style="display:none;"><canvas id="rd-age-chart"></canvas></div>
+      </div>
+      <div class="table-card"><h3>Ad Library - Sorted by Spend</h3>
+        <div class="table-scroll">
+          <div id="rd-age-table-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+          <table id="rd-age-table" style="display:none;">
+            <thead><tr><th>Campaign</th><th>Ad Group</th><th>Ad</th><th>Launch Date</th><th>Last Spend</th><th>Preview</th><th>Spend &darr;</th><th>${targetMetricDef().label}</th><th>Conversions</th></tr></thead>
+            <tbody id="rd-age-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- REDDIT: CREATIVE EFFECTIVENESS -->
+    <div class="tab-panel rd-tab-panel" id="panel-rd-creative">
+      <div class="insight-box"><strong>Reddit Creative Effectiveness:</strong> attention beyond ${targetMetricDef().label}. <strong>Hook rate</strong> is the share of impressions watched to 3 seconds (did the ad stop the scroll?); <strong>Hold rate</strong> reached 5 seconds; <strong>completion</strong> watched to the end; the <strong>retention curve</strong> (25 &rarr; 100%) shows where viewers drop off. Rates cover the last 90 days.</div>
+      <div class="scorecard-grid" style="margin-bottom:16px;">
+        <div class="scorecard highlight"><div class="scorecard-label">Avg Hook Rate (3s)</div><div class="scorecard-value" id="rd-creative-hook">-</div></div>
+        <div class="scorecard"><div class="scorecard-label">Avg Hold Rate (5s)</div><div class="scorecard-value" id="rd-creative-hold">-</div></div>
+      </div>
+      <div class="chart-card"><h3>Average Video Retention Curve - % of Impressions Reaching Each Quartile</h3>
+        <div id="rd-creative-chart-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+        <div class="chart-wrapper" id="rd-creative-chart-wrapper" style="display:none; height:320px;"><canvas id="rd-creative-chart"></canvas></div>
+      </div>
+      <div class="table-card"><h3>Creative Effectiveness by Ad - Last 90 Days</h3>
+        <div class="table-scroll">
+          <div id="rd-creative-table-loading" class="loading"><div class="spinner"></div>Loading&hellip;</div>
+          <table id="rd-creative-table" style="display:none;">
+            <thead><tr><th>Ad</th><th>Campaign</th><th class="num">Spend</th><th class="num">Impr.</th><th class="num">Hook %</th><th class="num">Hold %</th><th class="num">Compl. %</th><th class="num">25%</th><th class="num">50%</th><th class="num">75%</th><th class="num">100%</th><th class="num">CTR</th><th>Preview</th><th>Creative Score</th></tr></thead>
+            <tbody id="rd-creative-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+`;
+}
+
 /* LinkedIn Ad Production benchmark copy — same polarity rules as ttProdBenchmarkHTML,
  * built from the LinkedIn thresholds (liTh, see linkedinThresholds() in f10-utils.js)
  * rather than the global or TikTok bands. */
@@ -862,11 +1066,12 @@ function f10ActivateTab(opts){
   if (opts.panelId) { const panel = document.getElementById(opts.panelId); if (panel) panel.classList.add('active'); }
   if (opts.navLink && opts.navLink.classList) opts.navLink.classList.add('active');
   if (opts.title) { const t = document.getElementById('page-title'); if (t) t.textContent = opts.title; }
-  /* Leaving the Meta / TikTok / LinkedIn engines: hide their control bars so a module
+  /* Leaving the Meta / TikTok / LinkedIn / Reddit engines: hide their control bars so a module
    * tab never shows stray controls (mirrors the competitor tab's behaviour). */
   const mc = document.getElementById('controls-bar'); if (mc) mc.style.display = 'none';
   const tc = document.getElementById('tt-controls-bar'); if (tc) tc.style.display = 'none';
   const lc = document.getElementById('li-controls-bar'); if (lc) lc.style.display = 'none';
+  const rc = document.getElementById('rd-controls-bar'); if (rc) rc.style.display = 'none';
 }
 
 /* ── Generic nav highlight clear (delegated, installed once by renderLayout) ──
@@ -979,6 +1184,26 @@ function renderLayout(){
   const liControls = hasLinkedIn ? liControlsMarkup() : '';
   const liPanels = hasLinkedIn ? liPanelsMarkup(liTh) : '';
 
+  /* Reddit is the optional FOURTH channel (Meta, TikTok, LinkedIn, Reddit), gated on a
+   * REDDIT config object with a TABLE. Its nav group is appended AFTER LinkedIn so no
+   * existing sidebar reshuffles. With no REDDIT config all three strings are empty and
+   * are spliced into the template without adding any whitespace, so the rendered
+   * layout is byte-identical to a framework without Reddit. */
+  const hasReddit = (typeof REDDIT !== 'undefined' && REDDIT && REDDIT.TABLE);
+  const rdTh = Object.assign({ HR_SPEND:5000, HR_CPA:70, OB_SPEND:1000, OB_CPA:100, SO_SPEND:500, SO_CPA:140, HR_ROAS:4, OB_ROAS:2, SO_ROAS:1 }, (hasReddit && REDDIT.THRESHOLDS) || {});
+  const rdNav = hasReddit ? `<div class="nav-section">Reddit - Weekly</div>
+      <a href="#" class="rd-nav-link" data-rd-tab="rd-summary">Weekly Summary</a>
+      <a href="#" class="rd-nav-link" data-rd-tab="rd-board">Movement Board</a>
+      <a href="#" class="rd-nav-link" data-rd-tab="rd-map">Movement Map</a>
+      <div class="nav-section">Reddit - Monthly</div>
+      <a href="#" class="rd-nav-link" data-rd-tab="rd-powerlaw">Ad Power Law</a>
+      <a href="#" class="rd-nav-link" data-rd-tab="rd-production">Ad Production</a>
+      <a href="#" class="rd-nav-link" data-rd-tab="rd-decay">Ad Decay</a>
+      <a href="#" class="rd-nav-link" data-rd-tab="rd-age">Ad Age</a>
+      <a href="#" class="rd-nav-link" data-rd-tab="rd-creative">Creative Effectiveness</a>` : '';
+  const rdControls = hasReddit ? rdControlsMarkup() : '';
+  const rdPanels = hasReddit ? rdPanelsMarkup(rdTh) : '';
+
   /* Efficiency-metric dropdown is metric-aware. In ROAS mode ROAS leads the list
    * and is selected by default so the Movement Board/Map and blended tile render
    * ROAS out of the box (they read METRICS[ctrl-metric.value]); CPA/CPC/CPM/CTR
@@ -1007,7 +1232,7 @@ function renderLayout(){
       <a href="#" class="nav-link" data-tab="age">Ad Age</a>
       <a href="#" class="nav-link" data-tab="creative">Creative Effectiveness</a>
       ${ttNav}
-      ${liNav}
+      ${liNav}${rdNav}
     </nav>
     <div class="sidebar-footer">${footerHTML}</div>
   </div>
@@ -1050,7 +1275,7 @@ function renderLayout(){
     </div>
 
 ${ttControls}
-${liControls}
+${liControls}${rdControls}
 
         <!-- WEEKLY: SUMMARY -->
     <div class="tab-panel active" id="tab-summary">
@@ -1244,7 +1469,7 @@ ${scaleCutPanelHTML()}
 
   ${ttPanels}
 
-  ${liPanels}
+  ${liPanels}${rdPanels}
 
   </div>`;
   /* Apply theme overrides on the document root (:root), not #app. CSS still
@@ -1266,6 +1491,9 @@ ${scaleCutPanelHTML()}
    * defines initLinkedIn when a LINKEDIN config exists, so a Meta-only or
    * Meta+TikTok dashboard that still loads the script is untouched. */
   if (hasLinkedIn && typeof initLinkedIn === 'function') initLinkedIn();
+  /* Reddit section (config-gated): f10-reddit.js only defines initReddit when a REDDIT
+   * config with a TABLE exists, so every dashboard without one is untouched. */
+  if (hasReddit && typeof initReddit === 'function') initReddit();
   /* YouTube video tab (config-gated): f10-youtube.js only defines initYouTube when the
    * dashboard has a YOUTUBE config with a TABLE, so every other dashboard is untouched.
    * It registers synchronously through f10RegisterModuleTab, so its nav group sits
