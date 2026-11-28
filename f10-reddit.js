@@ -8,7 +8,7 @@
  * BEFORE the scripts load, so every existing dashboard without one is unaffected:
  *
  *   const REDDIT = {
- *     DATASET:     'fastcover_marts',        // optional; defaults to the Meta DATASET
+ *     DATASET:     'acme_marts',             // optional; defaults to the Meta DATASET
  *     TABLE:       'reddit_creative_reporting',
  *     CONV_EXPR:   'conversions',            // optional; defaults to 'conversions'
  *     REVENUE_EXPR:'revenue',                // optional; ROAS mode only, defaults to REVENUE_EXPR
