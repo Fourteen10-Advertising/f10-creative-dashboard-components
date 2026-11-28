@@ -173,6 +173,7 @@
   function showFallback(adId, platform) {
     var where = platform === 'tiktok' ? 'Opens on TikTok'
       : platform === 'linkedin' ? 'Opens on LinkedIn'
+      : platform === 'reddit' ? 'Opens on Reddit'
       : 'Opens on Facebook';
     show('<div class="f10-preview-msg">' + where + '&nbsp;&#8599;</div>' + metricsHtml(adId));
   }

@@ -144,7 +144,7 @@ check('every per-ad thead carries a Creative Score column', () => {
   /* One per channel per per-ad table: Meta, TikTok and LinkedIn x (Production,
    * Creative Effectiveness). Bump this with the channel count, never down. */
   const headers = LAYOUT.match(/<th>Creative Score<\/th>/g) || [];
-  assert.strictEqual(headers.length, 6, 'expected 6 Creative Score headers (Meta+TikTok+LinkedIn x Production+CE), found ' + headers.length);
+  assert.strictEqual(headers.length, 8, 'expected 8 Creative Score headers (Meta+TikTok+LinkedIn+Reddit x Production+CE), found ' + headers.length);
 });
 
 check('score band styles live in f10-shared.css and reuse the stabilo vars', () => {

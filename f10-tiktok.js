@@ -853,6 +853,7 @@
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
     document.querySelectorAll('.nav-link').forEach((l) => l.classList.remove('active'));
     const mc = document.getElementById('controls-bar'); if (mc) mc.style.display = 'none';
+    const rc = document.getElementById('rd-controls-bar'); if (rc) rc.style.display = 'none';
     /* Activate TikTok. */
     document.querySelectorAll('.tt-tab-panel').forEach((p) => p.classList.remove('active'));
     document.querySelectorAll('.tt-nav-link').forEach((l) => l.classList.toggle('active', l.dataset.ttTab === tab));

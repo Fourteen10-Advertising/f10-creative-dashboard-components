@@ -15,6 +15,7 @@ A dashboard is now just a config block plus script tags: the markup, styling, an
 | `f10-layout.js` | `renderLayout()` — builds the sidebar, controls bar, and every tab panel into `<div id="app"></div>` (Meta's eight, plus TikTok's and LinkedIn's eight each when those channels are configured). Production benchmark copy is derived from the threshold constants |
 | `f10-preview.js` | Inline creative hover previews for `.preview-link` targets; renders a swipeable carousel when an ad has multiple cards. Exposes `f10MediaMarkup({type,url}, opts)` — the shared `<img>`/`<video>` builder reused by the competitor tab — plus `f10PreviewCards(media)` and `f10CarouselHtml(cards, idx)` |
 | `f10-linkedin.js` | LinkedIn channel section (config-gated: a no-op unless the dashboard defines a `LINKEDIN` object). Adds a **LinkedIn** nav group with its own full eight-tab set — Weekly Summary / Movement Board / Movement Map, then Ad Power Law / Ad Production / Ad Decay / Ad Age / Creative Effectiveness — driven by the same shared query and render engines as TikTok with `li-` ids and state (see [Secondary-channel tab parity](#secondary-channel-tab-parity-tiktok--linkedin)). Two source modes: a **per-client LinkedIn mart** (with optional per-column `*_EXPR` overrides when the mart does not publish the contract verbatim), or the **shared `all_clients_linkedin_ads` dataset scoped by ad-account URN** for a client who has no mart of their own (see [LinkedIn channel](#linkedin-channel)) |
+| `f10-reddit.js` | Reddit channel section (config-gated: a no-op unless the dashboard defines a `REDDIT` object with a `TABLE`). Adds **Reddit - Weekly** and **Reddit - Monthly** nav groups after LinkedIn with the same eight tabs as TikTok (`rd-` ids). See [Reddit channel](#reddit-channel) |
 | `f10-youtube.js` | YouTube video tab (config-gated: a no-op unless the dashboard defines a `YOUTUBE` object with a `TABLE`). Adds a **YouTube** nav group with one **Video Performance** tab over a Google Ads video mart (`gads_video_ad_daily`): date / campaign / ad type / format filters, KPI row (spend, impressions, CPM, viewability, completion rate, cost per completed view, engagements, views and view rate for skippable ads only), daily spend + completion chart, per-ad table, quartile drop-off chart and a notes box. No CPA or conversion metrics. Registers through `f10RegisterModuleTab` (see [YouTube video tab](#youtube-video-tab)) |
 | `f10-competitors.js` | Competitor Ad Library tab (probe-driven: appears automatically when the client has competitor rows in `all_clients_adlib`): groups a client's tracked competitor Meta ads by competitor in the F10 card layout, with Status / Timeframe / Competitor filters, per-competitor pagination (20/page), and a metadata + on-demand creatives split that fetches only the visible page's signed media. Reuses `f10MediaMarkup` from `f10-preview.js` |
 | `f10-components.js` | Component Scale tab (probe-driven: appears automatically when the client has a `{client}_marts.component_performance` mart): grades the five creative components (hook, format, CTA, message angle, visual style) against the client's own baseline, with lift, evidence count, confidence tier, the verbatim descriptive caveat, and a co-occurrence mark; plus the cross-client whitespace lane as a separate, clearly-labelled hypotheses section. Adds `f10ActivateTab()` (in `f10-layout.js`) as the single generic tab dispatcher (see [Component Scale](#component-scale)) |
@@ -197,6 +198,7 @@ lives in `test/review-list-bundles.test.js`.
 | `THRESHOLDS` | no | Ad Production threshold overrides (see below) |
 | `TIKTOK` | no | Optional TikTok channel section: `{ DATASET?, TABLE, CONV_EXPR?, REVENUE_EXPR?, THRESHOLDS?, AGE_BUCKET_EXPR?, METRIC? }`. `METRIC: 'CP2S'` grades a no-conversion TikTok account on cost per 2s view (see [TikTok target metric](#tiktok-target-metric-tiktokmetric)). `TABLE` is required — no `TABLE`, no TikTok nav group. `DATASET` defaults to the dashboard's `DATASET`, `CONV_EXPR` to `'conversions'`, thresholds to `HR 5000/$70 · OB 1000/$100 · SO 500/$140` (ROAS bands `4`/`2`/`1`). All **eight** tabs appear automatically; only `AGE_BUCKET_EXPR` is new and it is optional (see [Secondary-channel tab parity](#secondary-channel-tab-parity-tiktok--linkedin)) |
 | `LINKEDIN` | no | Optional LinkedIn channel section. Two mutually exclusive modes — a per-client mart (optionally with per-column `*_EXPR` overrides for a mart that does not publish the contract verbatim), or the shared `all_clients_linkedin_ads` dataset scoped by `ACCOUNT_URN`. Defining the object at all is the gate (no `TABLE` required). All **eight** tabs appear automatically; the only new optional key is `AGE_BUCKET_EXPR`. See [LinkedIn channel](#linkedin-channel) and [Secondary-channel tab parity](#secondary-channel-tab-parity-tiktok--linkedin) |
+| `REDDIT` | no | Optional Reddit channel section: `{ DATASET?, TABLE, CONV_EXPR?, REVENUE_EXPR?, THRESHOLDS?, AGE_BUCKET_EXPR? }`. `TABLE` is required. See [Reddit channel](#reddit-channel) |
 | `YOUTUBE` | no | Optional YouTube video tab: `{ DATASET?, TABLE, NETWORK?, FORMAT_REGEX?, NON_SKIPPABLE_REGEX?, DEFAULT_DAYS? }`. `TABLE` is required. Needs the `f10-youtube.js` script tag before `f10-layout.js`. See [YouTube video tab](#youtube-video-tab) |
 | `CREATIVE_SCORE_CONFIG` | no | Creative Score weights, maturity target, per-rate quality ceilings and band cutoffs (see [Creative Score column](#creative-score-column)) |
 | `COMPETITORS` | no | Optional Competitor Ad Library overrides — the tab itself is automatic (see below) |
@@ -250,6 +252,65 @@ With `METRIC` set, for the TikTok section only:
 Without `METRIC` the TikTok section is unchanged, apart from the weekly query also
 selecting the prior window's 2s views (an extra column nothing reads in CPA/ROAS mode).
 Tests: `test/tiktok-custom-metric.test.js`.
+
+## Reddit channel
+
+An optional Reddit section, config-gated exactly like TikTok. A dashboard with no
+`REDDIT` object renders the same layout markup and behaves as before (pinned by
+`test/reddit-channel.test.js`). Load `f10-reddit.js` after `f10-layout.js`.
+
+```js
+const REDDIT = {
+  TABLE: 'reddit_creative_reporting',  // required; no TABLE, no Reddit section
+  // DATASET: 'acme_marts',            // optional, defaults to the dashboard DATASET
+  // CONV_EXPR: 'sign_ups',            // optional, used as given, defaults to 'conversions'
+  // REVENUE_EXPR: 'revenue',          // optional, ROAS mode only
+  // THRESHOLDS: { HR_SPEND: 4000, HR_CPA: 90 },  // optional Ad Production bands
+  // AGE_BUCKET_EXPR: '...',           // optional raw SQL returning one of the three age labels
+};
+```
+
+| Key | Required | Notes |
+|---|---|---|
+| `TABLE` | yes | Mart table name. The nav group only exists when this is set |
+| `DATASET` | no | Defaults to the dashboard's `DATASET` |
+| `CONV_EXPR` | no | SQL expression for conversions, used verbatim. Defaults to `conversions`. Any breakout column below can be used, e.g. `'sign_ups'` |
+| `REVENUE_EXPR` | no | Gated revenue column, read only when `TARGET_METRIC = 'roas'` |
+| `THRESHOLDS` | no | Ad Production overrides (`HR_SPEND`, `HR_CPA`, `OB_*`, `SO_*`, and the ROAS bands) |
+| `AGE_BUCKET_EXPR` | no | Overrides the derived Ad Age bucket |
+
+There is no custom target metric (TikTok's `METRIC: 'CP2S'` has no Reddit equivalent).
+Reddit grades on CPA, or ROAS when `TARGET_METRIC = 'roas'`.
+
+The section adds **Reddit - Weekly** and **Reddit - Monthly** nav groups after LinkedIn, with
+the same eight tabs as TikTok (`rd-` ids): Weekly Summary, Movement Board, Movement Map, Ad
+Power Law, Ad Production, Ad Decay, Ad Age, Creative Effectiveness. Hook is the 3s view rate
+(`video_watched_3s` over impressions) and hold is the 5s view rate (`video_watched_5s`).
+
+### Reddit column contract
+
+The mart is `{DATASET}.reddit_creative_reporting` (one row per ad per day). It comes from
+f10-dataform as `{client}_marts.reddit_creative_reporting`. It publishes exactly these columns:
+
+```
+client, date_start, currency, campaign_id, campaign_name, adgroup_name, group_name, ad_id, ad_name,
+spend, impressions, clicks, conversions, conversion_value,
+video_started, video_watched_3s, video_watched_5s, video_watched_10s,
+video_p25, video_p50, video_p75, video_p95, video_p100,
+creative_link, thumbnail_url, post_type,
+min_date, max_date, lifetime_spend, lifetime_cpa, creative_age
+```
+
+It also publishes the conversion breakouts `purchases`, `purchase_value`, `sign_ups`, `leads`,
+`add_to_carts` and `page_visits`. The framework never reads these directly. They exist so a
+client can set `REDDIT.CONV_EXPR` to one of them (for example `'sign_ups'`).
+
+Mapping from the TikTok columns: `video_watched_2s` to `video_watched_3s` (hook),
+`video_watched_6s` to `video_watched_5s` (hold), `video_views_p25/p50/p75/p100` to
+`video_p25/p50/p75/p100`, `video_play_actions` to `video_started`.
+
+Creative Score quality ceilings are the TikTok values carried over and are not yet validated
+against live Reddit data.
 
 ## Secondary-channel tab parity (TikTok + LinkedIn)
 

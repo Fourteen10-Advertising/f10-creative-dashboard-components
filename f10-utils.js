@@ -270,6 +270,18 @@ const PLATFORM_PROFILES = {
     retentionCols: { p25:'video_p25', p50:'video_p50', p75:'video_p75', p100:'video_p100' },
     holdLabel:     'Hold % (50%)',
   },
+  /* Reddit: the normalised reddit_creative_reporting mart exposes 3s and 5s view gates
+   * (hook = 3s views / impressions, hold = 5s views / impressions) and the four
+   * quartile completions. No outbound click column, so CTR only. */
+  reddit: {
+    hookCol:       'video_watched_3s',
+    holdCol:       'video_watched_5s',
+    completionCol: 'video_p100',
+    playsCol:      'video_started',
+    outboundCol:   null,
+    retentionCols: { p25:'video_p25', p50:'video_p50', p75:'video_p75', p100:'video_p100' },
+    holdLabel:     'Hold % (5s)',
+  },
 };
 if (typeof window !== 'undefined') window.PLATFORM_PROFILES = PLATFORM_PROFILES;
 
