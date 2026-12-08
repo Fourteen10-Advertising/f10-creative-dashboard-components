@@ -1,5 +1,7 @@
 # f10-creative-dashboard-components
 
+> **Frozen as of 8 December 2026.** This repo is frozen at its last tag, v1.37.0. No new tags or releases will be cut. Existing apps that pin a released tag keep working through jsDelivr. New framework development happens in a private repo.
+
 Shared CSS and JavaScript for F10 Netlify creative dashboards. Loaded by each dashboard via jsDelivr CDN — no build step required.
 
 A dashboard is now just a config block plus script tags: the markup, styling, and all logic come from this library. The fastest way to start a new one is to copy the [`starter/`](./starter) folder.
